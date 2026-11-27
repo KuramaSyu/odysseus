@@ -144,3 +144,20 @@ async def test_approved_write_without_a_workspace_lands_in_the_agent_workspace(a
     finally:
         if os.path.exists(written):
             os.remove(written)
+
+
+async def test_approved_ungranted_bash_runs_inside_its_own_bound_request(tmp_path):
+    # In a chat, stream_agent_loop has already bound the request authority.
+    # Tool execution re-binds a restricted copy of that same request; the
+    # nested binding must narrow grants without becoming a child delegation,
+    # otherwise the producer refuses the claimed exact approval (#6766).
+    from src.agent_runtime.authority import bind_request_authority
+
+    authority = _authority(tmp_path, "get_workspace")
+    _, exact = _approve(authority, "bash", "printf approved-run")
+
+    with bind_request_authority(authority):
+        description, result = await _dispatch(authority, "bash", "printf approved-run", exact)
+
+    assert result.get("failure_kind") != "resource_identity_denied", result
+    assert "no request admission or exact claim" not in str(result.get("error", "")), result

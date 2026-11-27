@@ -190,6 +190,29 @@ async def test_nested_stream_intersects_and_restores_parent_on_close():
     assert active_request_authority() is None
 
 
+def test_rebinding_the_same_request_narrows_without_becoming_inherited():
+    # Tool execution re-binds a restricted copy of the active top-level
+    # request. That must narrow grants without turning the producer context
+    # into a child delegation, which would refuse exact approvals (#6766).
+    parent = authority("bash")
+    with bind_request_authority(parent):
+        restricted = parent.restrict(disabled_tools={"transcribe_media"})
+        with bind_request_authority(restricted) as rebound:
+            assert rebound.request_id == parent.request_id
+            assert rebound.inherited is False
+            assert rebound.permits(ExactOperation.normalize("bash", "pwd"))
+            assert not rebound.permits(ExactOperation.normalize("transcribe_media", '{}'))
+
+        other_request = replace(parent, request_id="child-request")
+        with bind_request_authority(other_request) as child:
+            assert child.inherited is True
+
+        inherited = replace(parent, inherited=True)
+        with bind_request_authority(inherited):
+            with bind_request_authority(inherited) as child:
+                assert child.inherited is True
+
+
 @pytest.mark.asyncio
 async def test_retries_and_provider_changes_do_not_recreate_authority():
     seen = []
