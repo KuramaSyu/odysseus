@@ -1666,6 +1666,45 @@ from src.browser_identity import (
 )
 
 
+def _request_authority_denial_reason(operation, authority):
+    """Explain a denial without discarding the request's actual grants.
+
+    The model otherwise sees only "outside server request authority" and ends
+    the turn even when a granted sibling tool (for example python) could do the
+    same work. Listing the admitted tools gives it a valid next step.
+    """
+    reason = "The exact operation is outside server request authority."
+    if not isinstance(authority, RequestAuthority):
+        return reason
+    from src.turn_contract import FAMILY_TOOLS
+    usable = set()
+    for grant in authority.grants:
+        try:
+            if not authority.restricted(ExactOperation.normalize(grant.tool, "{}")):
+                usable.add(grant.tool)
+        except (ValueError, TypeError):
+            continue
+    usable = sorted(usable)
+    if not usable:
+        return reason + " No tool is granted for this request."
+    reason += " Granted tools for this request: " + ", ".join(usable) + "."
+    if operation.tool in FAMILY_TOOLS["shell_files"]:
+        shell = [tool for tool in usable if tool in FAMILY_TOOLS["shell_files"]]
+        if shell:
+            reason += (
+                " Shell/file work is admitted through " + ", ".join(shell)
+                + "; use one of those tools instead of stopping the turn."
+            )
+        else:
+            reason += (
+                " No shell/file tool is admitted for this request; ask the user"
+                " for permission or explain what is missing instead of stopping the turn."
+            )
+    else:
+        reason += " Use a granted tool instead of stopping the turn."
+    return reason
+
+
 @record_action
 async def execute_tool_block(
     block: Any,
@@ -1737,7 +1776,7 @@ async def execute_tool_block(
             "failure_kind": "request_authority_denied",
         }
     if not admitted:
-        reason = "The exact operation is outside server request authority."
+        reason = _request_authority_denial_reason(operation, authority)
         if tool_policy and any(tool_policy.blocks(name) for name in email_tool_policy_names(getattr(block, "tool_type", ""))):
             reason = f"Execution of tool '{getattr(block, 'tool_type', '')}' is forbade by the active tool policy."
         elif isinstance(authority, RequestAuthority) and authority.restricted(operation):

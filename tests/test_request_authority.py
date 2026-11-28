@@ -187,6 +187,37 @@ def test_execution_wording_grants_the_shell_tools_it_needs():
 
 
 @pytest.mark.asyncio
+async def test_authority_denial_points_at_the_granted_shell_tool(tmp_path):
+    from src import tool_execution as execution
+
+    _, result = await execution.execute_tool_block(
+        ToolBlock("get_workspace", "{}"), owner="alice", session_id="s",
+        workspace=str(tmp_path), security_context=execution.NO_TOOL_SECURITY_CONTEXT,
+        request_authority=authority("python", workspace=str(tmp_path)),
+    )
+
+    error = result["error"]
+    assert error.startswith("The exact operation is outside server request authority.")
+    assert "Granted tools for this request: python" in error
+    assert "Shell/file work is admitted through python" in error
+    assert "stopping the turn" in error
+
+
+@pytest.mark.asyncio
+async def test_authority_denial_reports_when_no_shell_tool_is_granted(tmp_path):
+    from src import tool_execution as execution
+
+    _, result = await execution.execute_tool_block(
+        ToolBlock("get_workspace", "{}"), owner="alice", session_id="s",
+        workspace=str(tmp_path), security_context=execution.NO_TOOL_SECURITY_CONTEXT,
+        request_authority=authority("web_search", workspace=str(tmp_path)),
+    )
+
+    assert "Granted tools for this request: web_search" in result["error"]
+    assert "No shell/file tool is admitted" in result["error"]
+
+
+@pytest.mark.asyncio
 async def test_nested_stream_intersects_and_restores_parent_on_close():
     seen = []
     @with_request_authority
