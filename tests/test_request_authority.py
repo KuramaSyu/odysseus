@@ -171,6 +171,21 @@ async def test_dispatch_checks_grants_and_current_disabled_policy(monkeypatch, t
     assert implementation.await_count == 1
 
 
+def test_execution_wording_grants_the_shell_tools_it_needs():
+    # A request to execute a Python command must admit the read-only context
+    # tools (workspace/glob) and the shell producers, not only ask_user and
+    # update_plan. Otherwise every offered tool call is denied (#6766).
+    authority = create_request_authority(
+        "try to execute a python command", owner="alice", session_id="s")
+    for tool, content in (
+        ("get_workspace", "{}"),
+        ("glob", '{"pattern":"*.py"}'),
+        ("bash", "pwd"),
+        ("python", "print(1)"),
+    ):
+        assert authority.permits(ExactOperation.normalize(tool, content)), tool
+
+
 @pytest.mark.asyncio
 async def test_nested_stream_intersects_and_restores_parent_on_close():
     seen = []

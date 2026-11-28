@@ -5966,6 +5966,16 @@ def requested_capabilities(message: str, history: Iterable = (), *, active_docum
         # python") rather than starting the sentence.
         return frozenset({"shell_files"})
     if re.match(
+        _REQUEST_PREFIX + r"(?:try\s+to\s+)?(?:run|execute|use)\b[^.;\n]{0,60}"
+        r"\b(?:python|bash|shell|terminal)\b",
+        text,
+        re.I,
+    ):
+        # "Try to execute a python command" is execution authority even though
+        # it names the language but no concrete command yet. Without this,
+        # the model is offered shell tools but every call is denied (#6766).
+        return frozenset({"shell_files"})
+    if re.match(
         r"^\s*(?:in|inside|under)\s+(?:an?\s+|the\s+)?"
         r"(?:temp(?:orary)?|workspace|working)\s+(?:dir(?:ectory)?|folder)\b",
         text,

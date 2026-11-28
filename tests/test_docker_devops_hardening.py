@@ -91,6 +91,20 @@ def test_browser_image_includes_multilingual_font_support():
     assert "fontconfig" in dockerfile
 
 
+def test_docker_image_ships_the_agent_containment_mechanism():
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert re.search(r"(?m)^\s+bubblewrap \\$", dockerfile)
+
+
+def test_compose_allows_bubblewrap_to_create_agent_containment():
+    # bubblewrap needs a user namespace and pivot_root. Docker's default
+    # seccomp profile denies both, which refuses every agent bash/python
+    # action under enforcing containment even when bwrap is installed.
+    for path in COMPOSE_FILES:
+        service = yaml.safe_load(path.read_text(encoding="utf-8"))["services"]["odysseus"]
+        assert "seccomp=unconfined" in service["security_opt"], path.name
+
+
 def test_host_docker_overlay_mounts_socket_and_adds_docker_group():
     overlay = yaml.safe_load(HOST_DOCKER_OVERLAY.read_text(encoding="utf-8"))
     service = overlay["services"]["odysseus"]
