@@ -3102,6 +3102,16 @@ def test_execution_wording_without_a_concrete_command_routes_to_shell(message):
 
 
 @pytest.mark.parametrize("message", [
+    "familiarize yourself with this project",
+    "get familiar with this codebase",
+    "inspect this project",
+    "explore this repo",
+])
+def test_project_inspection_wording_routes_to_shell(message):
+    assert requested_capabilities(message) == {"shell_files"}
+
+
+@pytest.mark.parametrize("message", [
     "can u use bashh to run pwd?",
     "run this read only command and tell me what it prints:\n```sh\nprintf '%s\\n' ODY_CHECK; hostname\n```",
 ])

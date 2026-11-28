@@ -236,6 +236,25 @@ async def test_nested_stream_intersects_and_restores_parent_on_close():
     assert active_request_authority() is None
 
 
+def test_selected_python_also_grants_read_only_workspace_context():
+    # A message that names only the python producer still needs the read-only
+    # context tools to locate files. They are strictly less powerful than the
+    # granted shell producer and must not widen into bash or writes.
+    authority = create_request_authority(
+        "run a python command", owner="alice", session_id="s")
+    for tool, content in (
+        ("python", "print(1)"),
+        ("get_workspace", "{}"),
+        ("glob", '{"pattern":"*.py"}'),
+        ("ls", '{"path":"."}'),
+        ("grep", '{"pattern":"needle"}'),
+        ("read_file", '{"path":"README.md"}'),
+    ):
+        assert authority.permits(ExactOperation.normalize(tool, content)), tool
+    for tool, content in (("bash", "pwd"), ("write_file", '{"path":"x","content":"y"}')):
+        assert not authority.permits(ExactOperation.normalize(tool, content)), tool
+
+
 def test_rebinding_the_same_request_narrows_without_becoming_inherited():
     # Tool execution re-binds a restricted copy of the active top-level
     # request. That must narrow grants without turning the producer context

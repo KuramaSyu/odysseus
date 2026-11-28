@@ -516,6 +516,12 @@ def create_request_authority(request_text, *, owner=None, session_id=None, works
         tools = {canonical_tool(operation.tool)}
     else:
         operation = None
+    if operation is None and tools & {"bash", "python"}:
+        # A local shell producer already exceeds these read-only observations.
+        # Admit them alongside an explicit python/bash grant so the model can
+        # orient itself (workspace, glob, ls, grep, read_file) instead of
+        # calling an ungranted context tool and giving up (#6766).
+        tools |= {"get_workspace", "glob", "ls", "grep", "read_file"}
     tools.update(_trusted_local_mcp_request_tools(request_text, intent))
     grants = []
     for name in sorted(tools | {"ask_user", "update_plan"}):

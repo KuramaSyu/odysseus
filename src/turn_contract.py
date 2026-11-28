@@ -5976,6 +5976,18 @@ def requested_capabilities(message: str, history: Iterable = (), *, active_docum
         # the model is offered shell tools but every call is denied (#6766).
         return frozenset({"shell_files"})
     if re.match(
+        _REQUEST_PREFIX + r"(?:(?:familiarize|familiarise)\s+yourself|get\s+familiar)"
+        r"\s+with|(?:inspect|explore|analy[sz]e|understand|review|scan|survey)\b"
+        r"[^.;\n]{0,40}\b(?:this|the|my|our)\s+"
+        r"(?:project|repo(?:sitory)?|codebase|workspace)\b",
+        text,
+        re.I,
+    ):
+        # Inspecting the user's project is local file/shell work. "Review this
+        # project" already routed; "familiarize yourself with this project"
+        # and "inspect this project" did not, so every offered tool was denied.
+        return frozenset({"shell_files"})
+    if re.match(
         r"^\s*(?:in|inside|under)\s+(?:an?\s+|the\s+)?"
         r"(?:temp(?:orary)?|workspace|working)\s+(?:dir(?:ectory)?|folder)\b",
         text,
